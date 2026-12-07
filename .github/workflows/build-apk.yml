@@ -1,0 +1,56 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+      inputs:
+            url:
+                    description: Alamat web kamu (yang dibuka aplikasi)
+                            default: http://163.52.135.176:10774
+                                  name:
+                                          description: Nama aplikasi
+                                                  default: Chat AI
+
+                                                  permissions:
+                                                    contents: write
+
+                                                    jobs:
+                                                      build:
+                                                          runs-on: ubuntu-latest
+                                                              steps:
+                                                                    - uses: actions/setup-node@v4
+                                                                            with:
+                                                                                      node-version: 20
+
+                                                                                            - uses: actions/setup-java@v4
+                                                                                                    with:
+                                                                                                              distribution: temurin
+                                                                                                                        java-version: 21
+
+                                                                                                                              - name: Buat proyek Capacitor
+                                                                                                                                      env:
+                                                                                                                                                APP_URL: ${{ inputs.url }}
+                                                                                                                                                          APP_NAME: ${{ inputs.name }}
+                                                                                                                                                                  run: |
+                                                                                                                                                                            mkdir app && cd app
+                                                                                                                                                                                      npm init -y
+                                                                                                                                                                                                npm i @capacitor/core@7 @capacitor/cli@7 @capacitor/android@7
+                                                                                                                                                                                                          mkdir www
+                                                                                                                                                                                                                    echo '<!doctype html><title>Chat AI</title>' > www/index.html
+                                                                                                                                                                                                                              node -e "require('fs').writeFileSync('capacitor.config.json', JSON.stringify({appId:'com.chatai.app',appName:process.env.APP_NAME,webDir:'www',backgroundColor:'#131312',server:{url:process.env.APP_URL,cleartext:true},android:{allowMixedContent:true}}))"
+                                                                                                                                                                                                                                        npx cap add android
+                                                                                                                                                                                                                                                  M=android/app/src/main/AndroidManifest.xml
+                                                                                                                                                                                                                                                            grep -q usesCleartextTraffic $M || sed -i 's/<application/<application android:usesCleartextTraffic="true"/' $M
+
+                                                                                                                                                                                                                                                                  - name: Build APK
+                                                                                                                                                                                                                                                                          working-directory: app/android
+                                                                                                                                                                                                                                                                                  run: |
+                                                                                                                                                                                                                                                                                            chmod +x gradlew
+                                                                                                                                                                                                                                                                                                      ./gradlew assembleDebug --no-daemon
+
+                                                                                                                                                                                                                                                                                                            - name: Terbitkan APK
+                                                                                                                                                                                                                                                                                                                    uses: softprops/action-gh-release@v2
+                                                                                                                                                                                                                                                                                                                            with:
+                                                                                                                                                                                                                                                                                                                                      tag_name: apk-${{ github.run_number }}
+                                                                                                                                                                                                                                                                                                                                                name: APK ${{ github.run_number }}
+                                                                                                                                                                                                                                                                                                                                                          files: app/android/app/build/outputs/apk/debug/app-debug.apk
+                                                                                                                                                                                                                                                                                                                                                          
